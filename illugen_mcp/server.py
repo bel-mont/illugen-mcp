@@ -17,7 +17,7 @@ from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from .paths import DEFAULT_EXE
+from .paths import DEFAULT_EXE, preset_dirs, preset_files
 from .project import Project, ProjectError, catalog, node_types, param_info, pin_table, resolve_type
 from .runner import ExportFailed, IlluGenSession, _illugen_pids
 
@@ -84,13 +84,15 @@ def illugen_status() -> dict:
     IlluGen and changes nothing.
     Returns: exe (path used, set with the ILLUGEN_EXE variable), installed (bool), running_instances (IlluGen
     processes currently open, GUI ones included), catalog_illugen_version and node_types (IlluGen version and
-    node count of the bundled catalog), presets_dir."""
+    node count of the bundled catalog), presets_dir (newest presets folder) and presets_dirs (all of them,
+    newest first)."""
     cat = catalog()
     return {
         "exe": str(DEFAULT_EXE), "installed": DEFAULT_EXE.exists(),
         "running_instances": len(_illugen_pids()),
         "catalog_illugen_version": cat.get("illugen_version"), "node_types": cat.get("node_count"),
-        "presets_dir": str(DEFAULT_EXE.parent / "presets_1_0_0"),
+        "presets_dir": str((preset_dirs(DEFAULT_EXE.parent) or [DEFAULT_EXE.parent / "presets_1_0_0"])[0]),
+        "presets_dirs": [str(d) for d in preset_dirs(DEFAULT_EXE.parent)],
     }
 
 
@@ -169,14 +171,15 @@ def list_presets(
     """Lists the example projects shipped with IlluGen, usable as starting points.
 
     Pass a returned name to project_new(from_preset=...) to get an editable copy; the presets themselves are
-    never modified. Read-only; reads the presets folder of the installed IlluGen.
+    never modified. Read-only; reads the presets folders of the installed IlluGen (presets_2_0_0, then
+    presets_1_0_0; a name in both resolves to the newer folder).
     Returns [{name, path}], sorted by name. The list is empty when nothing matches or when IlluGen is not found
     (check illugen_status)."""
     out = []
-    for f in sorted((DEFAULT_EXE.parent / "presets_1_0_0").glob("*.illugen")):
-        if search and search.lower() not in f.stem.lower():
+    for name, f in preset_files(DEFAULT_EXE.parent).items():
+        if search and search.lower() not in name.lower():
             continue
-        out.append({"name": f.stem, "path": str(f)})
+        out.append({"name": name, "path": str(f)})
     return out
 
 
@@ -203,7 +206,10 @@ def project_new(
     if from_preset:
         src = Path(from_preset)
         if not src.is_absolute():
-            src = DEFAULT_EXE.parent / "presets_1_0_0" / f"{from_preset.removesuffix('.illugen')}.illugen"
+            name = from_preset.removesuffix(".illugen")
+            src = preset_files(DEFAULT_EXE.parent).get(name)
+            if src is None:
+                raise ProjectError(f"no preset named {name!r} (see list_presets)")
         prj = Project.load(src)
         prj.data["settings"]["read_only"] = False
     else:

@@ -68,3 +68,16 @@ def test_bool3_round_trip():
     value = codec.decode(data)
     assert value["lock_position"] == codec.Vec("b3", (False, True, False))
     assert codec.encode(value) == data
+
+
+def test_preset_files_prefer_newest_folder(tmp_path):
+    from illugen_mcp.paths import preset_dirs, preset_files
+
+    for d, names in (("presets_1_0_0", ["a", "old_only"]), ("presets_2_0_0", ["a", "new_only"])):
+        (tmp_path / d).mkdir()
+        for n in names:
+            (tmp_path / d / f"{n}.illugen").write_bytes(b"")
+    assert [p.name for p in preset_dirs(tmp_path)] == ["presets_2_0_0", "presets_1_0_0"]
+    files = preset_files(tmp_path)
+    assert list(files) == ["a", "new_only", "old_only"]
+    assert files["a"].parent.name == "presets_2_0_0"

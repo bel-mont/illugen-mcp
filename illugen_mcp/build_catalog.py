@@ -22,7 +22,7 @@ import tempfile
 from pathlib import Path
 
 from . import codec, jsonio
-from .paths import DEFAULT_EXE, data_file
+from .paths import DEFAULT_EXE, data_file, preset_dirs, preset_files
 from .paths import USER_DATA as DATA
 from .runner import IlluGenError, IlluGenSession
 
@@ -49,7 +49,8 @@ def _iter_graphs(v):
 
 
 def _preset_observations(install: Path):
-    files = list((install / "presets_1_0_0").glob("*.illugen")) + list((install / "node_presets").glob("*/*.node_preset"))
+    files = [f for d in preset_dirs(install) for f in d.glob("*.illugen")]
+    files += list((install / "node_presets").glob("*/*.node_preset"))
     enums = collections.defaultdict(lambda: collections.defaultdict(set))
     pins_in = collections.defaultdict(set)
     pins_out = collections.defaultdict(set)
@@ -82,7 +83,7 @@ def _preset_observations(install: Path):
 
 
 def _base_project(install: Path) -> codec.Obj:
-    v = codec.read_file(install / "presets_1_0_0" / "stylized_flame_flipbook.illugen")
+    v = codec.read_file(preset_files(install)["stylized_flame_flipbook"])
     v["thumbnail"]["data"] = b""
     v["thumbnail"]["explicitly_created"] = False
     v["settings"]["read_only"] = False
@@ -212,15 +213,16 @@ def _exe_renames(exe: Path) -> dict[str, str]:
 def _legacy_pairs(install: Path, params_by_type: dict[str, set]) -> dict[tuple[str, str], list[str]]:
     """(node type, parameter) used by the shipped projects but unknown to the current catalog."""
     pairs: dict[tuple[str, str], list[str]] = collections.defaultdict(list)
-    for f in sorted((install / "presets_1_0_0").glob("*.illugen")):
+    for f in sorted(f for d in preset_dirs(install) for f in d.glob("*.illugen")):
         for g in _iter_graphs(codec.read_file(f)):
             for n in g["nodes"]:
                 known = params_by_type.get(n.get("type"))
                 if known is None:
                     continue
                 for p in n.get("parameters", []):
-                    if p["name"] not in known and f.name not in pairs[(n["type"], p["name"])]:
-                        pairs[(n["type"], p["name"])].append(f.name)
+                    rel = f"{f.parent.name}/{f.name}"
+                    if p["name"] not in known and rel not in pairs[(n["type"], p["name"])]:
+                        pairs[(n["type"], p["name"])].append(rel)
     return pairs
 
 
@@ -243,9 +245,9 @@ def build_legacy(exe: Path = DEFAULT_EXE) -> dict:
     work = Path(tempfile.mkdtemp(prefix="illugen_legacy_"))
     try:
         for name in chosen:
-            v = codec.read_file(install / "presets_1_0_0" / name)
+            v = codec.read_file(install / name)
             v["settings"]["read_only"] = False
-            path = work / name
+            path = work / Path(name).name
             codec.write_file(path, v)
             before = {n.get("id"): n for g in _iter_graphs(v) for n in g["nodes"]}
             with IlluGenSession(path) as s:
