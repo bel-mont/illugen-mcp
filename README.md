@@ -29,7 +29,7 @@ Describe a texture, a VFX flipbook or a procedural mask in plain words: your age
 
 ### 1. Requirements
 
-- **Windows** with **IlluGen 1.2.x** installed and activated (a valid JangaFX license: this project does not
+- **Windows** with **IlluGen 1.2.x or 2.x** installed and activated (a valid JangaFX license: this project does not
   include or replace IlluGen).
 - **Python 3.10+**. [`uv`](https://docs.astral.sh/uv/) is recommended (no manual install needed).
 
@@ -185,6 +185,19 @@ uvx --from git+https://github.com/dokaNc/illugen-mcp python -m illugen_mcp.build
 ```
 
 The new catalog is stored in `%LOCALAPPDATA%\illugen-mcp\data` and takes precedence over the bundled one.
+
+### IlluGen 2.x
+
+IlluGen 2.x works (tested with 2.1.2). Rebuild the catalog once, as above, before building graphs: the bundled
+tables are 1.2.1's. Differences the engine runner handles:
+
+- The private IlluGen copy gets its own `config.ini` with `[General] version` set to the running IlluGen's
+  version (otherwise 2.x opens its Release Notes window, which blocks every shortcut) and `[Shortcuts]`
+  bindings for `export-all` (F9), `project-save` (Ctrl+S) and `force-quit` (F8). 2.x has no default export
+  shortcut. Your own `config.ini` is never changed.
+- Dialogs ("Issues when loading project", "Export Failed") are found anywhere on the window, at any UI scale:
+  2.x draws them off-centre and scaled. Every wait fails fast when a dialog blocks it or IlluGen exits.
+- Presets are read from `presets_2_0_0` first, then `presets_1_0_0`. Project files gain a `bool3` value type.
 
 ## FAQ
 

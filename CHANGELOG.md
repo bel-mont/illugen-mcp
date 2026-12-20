@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- IlluGen 2.x support (tested with 2.1.2): `bool3` values in project files, presets from
+  `presets_2_0_0`, version and shortcut bindings in the private `config.ini`, dialog detection at any
+  position and UI scale. Rebuild the catalog after installing 2.x (204 node types in 2.1.2).
+- Engine waits fail fast with a screenshot when a dialog blocks IlluGen or it exits, instead of
+  waiting out long timeouts. The catalog builder only bisects batches that really crashed IlluGen.
+
 ## 0.1.1 - 2026-10-15
 
 - Clearer tool definitions: each tool says what it does, when to use it, what it changes and what it
