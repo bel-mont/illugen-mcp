@@ -24,7 +24,7 @@ from pathlib import Path
 from . import codec, jsonio
 from .paths import DEFAULT_EXE, data_file, preset_dirs, preset_files
 from .paths import USER_DATA as DATA
-from .runner import IlluGenError, IlluGenSession
+from .runner import IlluGenError, IlluGenExited, IlluGenSession
 
 BATCH = 30
 
@@ -94,7 +94,10 @@ def _base_project(install: Path) -> codec.Obj:
 
 
 def _normalize(base, types: list[str], work: Path, tag: str) -> dict[str, dict] | None:
-    """Returns {type: normalized node} or None if IlluGen crashed."""
+    """Returns {type: normalized node} or None if IlluGen crashed (its process exited).
+
+    Any other failure (save blocked, timeout...) is not a property of the node types, so bisecting would
+    only repeat it for every half-batch and wrongly reject good nodes: it stops the build instead."""
     v = codec.decode(codec.encode(base))
     v["graph"]["nodes"] = [
         {"type": t, "id": 900000 + i, "pos": codec.Vec("f2", (float(i % 10) * 300, float(i // 10) * 300)),
@@ -106,9 +109,16 @@ def _normalize(base, types: list[str], work: Path, tag: str) -> dict[str, dict] 
     try:
         with IlluGenSession(path) as s:
             s.save()
-    except IlluGenError as e:
+    except IlluGenExited as e:
         print(f"  batch {tag}: {e}".splitlines()[0], file=sys.stderr)
         return None
+    except IlluGenError as e:
+        msg = f"catalog build stopped at batch {tag} ({', '.join(types[:3])}...): {str(e).splitlines()[0]}"
+        if e.png is not None:
+            DATA.mkdir(parents=True, exist_ok=True)
+            e.png.save(DATA / "catalog_failure.png")
+            msg += f"\nscreenshot: {DATA / 'catalog_failure.png'}"
+        raise IlluGenError(msg) from e
     out = codec.read_file(path)
     return {n["type"]: n for n in out["graph"]["nodes"]}
 
