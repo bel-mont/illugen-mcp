@@ -1,8 +1,9 @@
 """Lossless codec for IlluGen's binary serialization (.illugen projects, .node_preset files).
 
-Format (IlluGen 1.2.1; round-trips byte-exact on all shipped presets):
+Format (IlluGen 1.2.1 and 2.1.x; round-trips byte-exact on all shipped presets):
 
     0x01 bool    1 byte
+    0x03 bool3   3 bytes (IlluGen 2.x, e.g. physics lock_position / lock_rotation)
     0x05 int     int64 LE
     0x06 int2    2 x int64
     0x09 float   float64 LE
@@ -23,15 +24,15 @@ from __future__ import annotations
 import struct
 from typing import Any
 
-T_BOOL, T_INT, T_INT2, T_FLOAT, T_FLOAT2, T_FLOAT3, T_FLOAT4 = 0x01, 0x05, 0x06, 0x09, 0x0A, 0x0B, 0x0C
+T_BOOL, T_BOOL3, T_INT, T_INT2, T_FLOAT, T_FLOAT2, T_FLOAT3, T_FLOAT4 = 0x01, 0x03, 0x05, 0x06, 0x09, 0x0A, 0x0B, 0x0C
 T_BYTES, T_STR, T_STRREF, T_ARRAY, T_OBJECT, T_END = 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12
 
-_VEC = {T_INT2: ("i2", "<2q", 16), T_FLOAT2: ("f2", "<2d", 16), T_FLOAT3: ("f3", "<3d", 24), T_FLOAT4: ("f4", "<4d", 32)}
+_VEC = {T_BOOL3: ("b3", "<3?", 3), T_INT2: ("i2", "<2q", 16), T_FLOAT2: ("f2", "<2d", 16), T_FLOAT3: ("f3", "<3d", 24), T_FLOAT4: ("f4", "<4d", 32)}
 _VEC_BY_KIND = {kind: (tag, fmt) for tag, (kind, fmt, _) in _VEC.items()}
 
 
 class Vec(tuple):
-    """Fixed-size numeric vector. kind is one of i2, f2, f3, f4."""
+    """Fixed-size vector. kind is one of b3, i2, f2, f3, f4."""
 
     kind: str
 
@@ -39,7 +40,8 @@ class Vec(tuple):
         if kind not in _VEC_BY_KIND:
             raise ValueError(f"unknown vector kind {kind!r}")
         size = int(kind[1])
-        values = tuple(int(v) if kind[0] == "i" else float(v) for v in values)
+        cast = {"b": bool, "i": int}.get(kind[0], float)
+        values = tuple(cast(v) for v in values)
         if len(values) != size:
             raise ValueError(f"{kind} needs {size} components, got {len(values)}")
         obj = super().__new__(cls, values)

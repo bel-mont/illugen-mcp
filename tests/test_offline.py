@@ -60,3 +60,11 @@ def test_relative_path_refused():
 def test_blank_round_trip():
     prj = Project.blank()
     assert codec.decode(codec.encode(prj.data)) == prj.data
+
+
+def test_bool3_round_trip():
+    # IlluGen 2.x writes three-bool values (tag 0x03), e.g. physics lock_position
+    data = bytes.fromhex("11") + b"\x0e\x0d\x00\x00\x00lock_position" + bytes.fromhex("03 00 01 00 12")
+    value = codec.decode(data)
+    assert value["lock_position"] == codec.Vec("b3", (False, True, False))
+    assert codec.encode(value) == data

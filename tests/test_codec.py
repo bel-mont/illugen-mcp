@@ -15,7 +15,7 @@ from illugen_mcp.runner import DEFAULT_EXE  # noqa: E402
 
 def main() -> int:
     root = DEFAULT_EXE.parent
-    files = sorted(root.glob("presets_1_0_0/*.illugen")) + sorted(root.glob("node_presets/*/*.node_preset"))
+    files = sorted(root.glob("presets_*/*.illugen")) + sorted(root.glob("node_presets/*/*.node_preset"))
     bad = []
     for f in files:
         data = f.read_bytes()
